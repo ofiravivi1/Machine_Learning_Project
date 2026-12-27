@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fashion MNIST: Neural Network Demo</title>
+<meta name="description" content="A neural network written from scratch in NumPy, classifying clothing images live in your browser.">
+<style>
+  :root {
+    --bg: #e9edf2; --panel: #ffffff; --ink: #131c2e; --muted: #56627a;
+    --line: #d3dae4; --accent: #2347d9; --good: #0f7a43; --bad: #b3261e; --screen: #0b0f18;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font: 16px/1.5 "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
+  }
+  main { max-width: 1120px; margin: 0 auto; padding: 28px 24px; }
+  header { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: end; justify-content: space-between; margin-bottom: 20px; }
+  h1 { font-size: clamp(24px, 3.4vw, 34px); line-height: 1.15; letter-spacing: -.02em; margin: 0 0 4px; text-wrap: balance; }
+  header p { margin: 0; color: var(--muted); }
+  h2 { font-size: 15px; margin: 0; }
+  .note { margin: 0; font-size: 14px; color: var(--muted); }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  button:focus-visible, canvas:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  .btn { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 9px 16px; font-weight: 600; }
+  .btn:hover { border-color: var(--accent); }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; min-width: 128px; }
+
+  .stage {
+    display: grid; grid-template-columns: 280px 216px minmax(0, 1fr); gap: 40px;
+    background: var(--panel); border-radius: 14px; padding: 24px;
+  }
+  .step { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+  .step + .step { position: relative; }
+  .step + .step::before {
+    content: ""; position: absolute; left: -26px; top: 150px; width: 9px; height: 9px;
+    border: solid var(--muted); border-width: 2px 2px 0 0; transform: rotate(45deg);
+  }
+  #input { width: 100%; aspect-ratio: 1; background: var(--screen); border-radius: 8px; image-rendering: pixelated; display: block; }
+  #input.drawing { cursor: crosshair; touch-action: none; image-rendering: auto; }
+  .tools { display: flex; gap: 8px; }
+  .tools .btn { flex: 1; padding: 7px 10px; font-size: 14px; }
+
+  #neurons { display: grid; grid-template-columns: repeat(8, 1fr); gap: 5px; background: var(--screen); border-radius: 8px; padding: 12px; }
+  #neurons i { aspect-ratio: 1; border-radius: 50%; background: #1b2436; position: relative; overflow: hidden; }
+  #neurons i::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: #8fb0ff; opacity: var(--on, 0); transition: opacity .35s; }
+
+  .verdict { min-height: 74px; }
+  .verdict strong { display: block; font-size: 32px; line-height: 1.15; letter-spacing: -.02em; }
+  .verdict span { font-size: 15px; color: var(--muted); }
+  .verdict .good { color: var(--good); font-weight: 600; }
+  .verdict .bad { color: var(--bad); font-weight: 600; }
+  #bars { list-style: none; margin: 0; padding: 0; display: grid; gap: 5px; }
+  #bars li { display: grid; grid-template-columns: 92px 1fr 48px; gap: 10px; align-items: center; font-size: 14px; color: var(--muted); }
+  #bars .track { height: 12px; background: var(--bg); border-radius: 3px; overflow: hidden; }
+  #bars .fill { display: block; height: 100%; background: #9aa7bd; transform-origin: left; transform: scaleX(var(--p, 0)); transition: transform .45s cubic-bezier(.2, .8, .2, 1); }
+  #bars .value { text-align: right; font-variant-numeric: tabular-nums; }
+  #bars .top { color: var(--ink); font-weight: 600; }
+  #bars .top .fill { background: var(--accent); }
+
+  .gallery { margin-top: 22px; }
+  .gallery .head { display: flex; flex-wrap: wrap; gap: 2px 12px; align-items: baseline; margin-bottom: 10px; }
+  #samples { display: grid; grid-template-columns: repeat(15, 1fr); gap: 8px; }
+  #samples button { padding: 0; border: 0; border-radius: 6px; background: var(--screen); aspect-ratio: 1; overflow: hidden; }
+  #samples canvas { width: 100%; height: 100%; display: block; image-rendering: pixelated; }
+  #samples button[aria-pressed="true"] { box-shadow: 0 0 0 3px var(--bg), 0 0 0 6px var(--accent); }
+  footer { margin-top: 22px; font-size: 14px; color: var(--muted); }
+  a { color: var(--accent); }
+
+  @media (max-width: 900px) {
+    main { padding: 20px 16px; }
+    .stage { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 14px; padding: 16px; }
+    .step:last-child { grid-column: 1 / -1; }
+    .step + .step::before { display: none; }
+    #neurons { gap: 3px; padding: 8px; aspect-ratio: 1; align-content: center; }
+    .step h2 { font-size: 14px; }
+    #samples { grid-template-columns: repeat(6, 1fr); }
+  }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div>
+      <h1>A neural network that recognizes clothes</h1>
+      <p>Built from scratch in NumPy. Running live in your browser.</p>
+    </div>
+    <button class="btn primary" id="play" type="button">Play demo</button>
+  </header>
+
+  <section class="stage" aria-label="Neural network">
+    <div class="step">
+      <h2>Input: 28 × 28</h2>
+      <canvas id="input" width="280" height="280" aria-label="Input image"></canvas>
+      <div class="tools">
+        <button class="btn" id="draw" type="button">Draw your own</button>
+        <button class="btn" id="clear" type="button" hidden>Clear</button>
+      </div>
+      <p class="note" id="drawNote" hidden>Draw a filled shape. The network learned from photos, so sketches are harder for it.</p>
+    </div>
+    <div class="step">
+      <h2>64 hidden neurons</h2>
+      <div id="neurons" aria-hidden="true"></div>
+      <p class="note">Brighter means more active.</p>
+    </div>
+    <div class="step">
+      <h2>Output: 10 classes</h2>
+      <div class="verdict" id="verdict" aria-live="polite"></div>
+      <ul id="bars"></ul>
+    </div>
+  </section>
+
+  <section class="gallery">
+    <div class="head">
+      <h2>Pick an image</h2>
+      <p class="note">Random test images the network never saw during training.</p>
+    </div>
+    <div id="samples"></div>
+  </section>
+
+  <footer>
+    88% accuracy on 10,000 test images.
+    <a href="https://github.com/ofiravivi1/Machine_Learning_Project">View the code on GitHub</a>
+  </footer>
+</main>
+
+<script src="weights.js"></script>
+<script src="samples.js"></script>
+<script src="network.js"></script>
+<script>
+  const SIZE = 28;
+  const PLAY_INTERVAL = 2000;
+  const $ = (id) => document.getElementById(id);
+  const forward = createNetwork(WEIGHTS);
+  const samples = SAMPLES.map((s) => ({ label: s.label, pixels: decodeBytes(s.pixels) }));
+  const input = $("input");
+  const ctx = input.getContext("2d", { willReadFrequently: true });
+  let current = 0;
+  let timer = null;
+  let drawing = false;
+
+  const neurons = Array.from({ length: 64 }, () => $("neurons").appendChild(document.createElement("i")));
+  const bars = CLASSES.map((name) => {
+    const li = document.createElement("li");
+    li.innerHTML = `<span>${name}</span><span class="track"><span class="fill"></span></span><span class="value"></span>`;
+    $("bars").appendChild(li);
+    return { li, fill: li.querySelector(".fill"), value: li.querySelector(".value") };
+  });
+
+  function toCanvas(pixels) {
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = SIZE;
+    const c = canvas.getContext("2d");
+    const image = c.createImageData(SIZE, SIZE);
+    pixels.forEach((v, i) => image.data.set([v, v, v, 255], i * 4));
+    c.putImageData(image, 0, 0);
+    return canvas;
+  }
+
+  function showResult(result, label) {
+    const strongest = Math.max(...result.hidden, 1e-6);
+    neurons.forEach((n, i) => n.style.setProperty("--on", result.hidden[i] / strongest));
+    bars.forEach((b, i) => {
+      const p = result.probabilities[i];
+      b.li.className = i === result.prediction ? "top" : "";
+      b.fill.style.setProperty("--p", p);
+      b.value.textContent = `${Math.round(p * 100)}%`;
+    });
+    const correct = result.prediction === label;
+    const check = label === undefined ? "Your drawing"
+      : correct ? '<span class="good">✓ Correct</span>'
+      : `<span class="bad">✗ Actually: ${CLASSES[label]}</span>`;
+    $("verdict").innerHTML = `<strong>${CLASSES[result.prediction]}</strong><span>${check}</span>`;
+  }
+
+  function showSample(index) {
+    current = index;
+    setDrawing(false);
+    const { pixels, label } = samples[index];
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(toCanvas(pixels), 0, 0, input.width, input.height);
+    [...$("samples").children].forEach((b, i) => b.setAttribute("aria-pressed", i === index));
+    showResult(forward(pixels), label);
+  }
+
+  samples.forEach((s, i) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.setAttribute("aria-label", `Test image ${i + 1}: ${CLASSES[s.label]}`);
+    button.appendChild(toCanvas(s.pixels));
+    button.onclick = () => { stop(); showSample(i); };
+    $("samples").appendChild(button);
+  });
+
+  // Autoplay
+  function stop() {
+    clearInterval(timer);
+    timer = null;
+    $("play").textContent = "Play demo";
+  }
+  $("play").onclick = () => {
+    if (timer) return stop();
+    $("play").textContent = "Pause";
+    showSample((current + 1) % samples.length);
+    timer = setInterval(() => showSample((current + 1) % samples.length), PLAY_INTERVAL);
+  };
+
+  // Drawing
+  function setDrawing(on) {
+    drawing = on;
+    input.classList.toggle("drawing", on);
+    $("draw").hidden = on;
+    $("clear").hidden = $("drawNote").hidden = !on;
+  }
+  function clearDrawing() {
+    ctx.fillStyle = "#000";
+    ctx.fillRect(0, 0, input.width, input.height);
+    neurons.forEach((n) => n.style.setProperty("--on", 0));
+    bars.forEach((b) => { b.li.className = ""; b.fill.style.setProperty("--p", 0); b.value.textContent = ""; });
+    $("verdict").innerHTML = "<span>Draw a piece of clothing in the box.</span>";
+  }
+  $("draw").onclick = () => {
+    stop();
+    setDrawing(true);
+    [...$("samples").children].forEach((b) => b.setAttribute("aria-pressed", false));
+    clearDrawing();
+  };
+  $("clear").onclick = clearDrawing;
+
+  // Crop to the drawing, scale it to fill the frame like the dataset images, then read 28x28 pixels.
+  function readDrawing() {
+    const { width: w, height: h } = input;
+    const data = ctx.getImageData(0, 0, w, h).data;
+    let x0 = w, y0 = h, x1 = -1, y1 = -1;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      if (data[(y * w + x) * 4] > 40) {
+        x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
+      }
+    }
+    if (x1 < 0) return null;
+    const bw = x1 - x0 + 1, bh = y1 - y0 + 1, scale = SIZE / Math.max(bw, bh);
+    const small = document.createElement("canvas");
+    small.width = small.height = SIZE;
+    const c = small.getContext("2d");
+    c.fillStyle = "#000";
+    c.fillRect(0, 0, SIZE, SIZE);
+    c.imageSmoothingQuality = "high";
+    c.drawImage(input, x0, y0, bw, bh, (SIZE - bw * scale) / 2, (SIZE - bh * scale) / 2, bw * scale, bh * scale);
+    const out = c.getImageData(0, 0, SIZE, SIZE).data;
+    return Uint8Array.from({ length: SIZE * SIZE }, (_, i) => out[i * 4]);
+  }
+
+  let last = null;
+  function stroke(e) {
+    const r = input.getBoundingClientRect();
+    const point = [(e.clientX - r.left) * input.width / r.width, (e.clientY - r.top) * input.height / r.height];
+    ctx.strokeStyle = "#ccc";
+    ctx.lineWidth = 26;
+    ctx.lineCap = ctx.lineJoin = "round";
+    ctx.beginPath();
+    ctx.moveTo(...(last || point));
+    ctx.lineTo(...point);
+    ctx.stroke();
+    last = point;
+    const pixels = readDrawing();
+    if (pixels) showResult(forward(pixels));
+  }
+  input.onpointerdown = (e) => { if (drawing) { input.setPointerCapture(e.pointerId); last = null; stroke(e); } };
+  input.onpointermove = (e) => { if (drawing && last) stroke(e); };
+  input.onpointerup = input.onpointercancel = () => { last = null; };
+
+  showSample(0);
+</script>
+</body>
+</html>
