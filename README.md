@@ -95,6 +95,6 @@ Open `Fashion_MNIST.ipynb` in VS Code or Jupyter and run the cells in order. The
 
 ## Credits
 
-Built as a team project for a machine learning course by Ofir Avivi and Matan A. The original team repository was hosted by [SZ-io](https://github.com/SZ-io).
+Built as a team project for a machine learning course by Ofir Avivi and Matan A. 
 
 Dataset: [Fashion-MNIST](https://github.com/zalandoresearch/fashion-mnist) by Zalando Research.
