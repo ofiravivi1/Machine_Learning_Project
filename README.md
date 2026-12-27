@@ -8,7 +8,9 @@
 A neural network that recognizes clothing items in 28×28 grayscale images.
 The forward pass, backpropagation, gradient descent and evaluation metrics are all written by hand in **NumPy**, with no TensorFlow, PyTorch or scikit-learn.
 
-![Sample predictions on the test set](assets/predictions.png)
+[![Demo: the network classifying clothing images and a drawing](assets/demo.gif)](https://github.com/ofiravivi1/Machine_Learning_Project/blob/main/demo/demo.mp4)
+
+*Click the animation to watch the [full-quality video](https://github.com/ofiravivi1/Machine_Learning_Project/blob/main/demo/demo.mp4).*
 
 ## Results
 
@@ -22,6 +24,8 @@ The weights are initialized randomly without a fixed seed, so results vary sligh
 **Strongest and weakest classes:** the model recognizes about 98% of trousers, 97% of ankle boots and 96% of bags. Shirts are the hardest at about 68%, because at this resolution they look very similar to T-shirts, pullovers and coats.
 
 **What made the difference:** the first version updated the weights once per epoch (full-batch) and reached about 76% accuracy. Switching to mini-batches raised it to about 88%.
+
+![Sample predictions on the test set](assets/predictions.png)
 
 ## How it works
 
@@ -77,6 +81,7 @@ Open `Fashion_MNIST.ipynb` in VS Code or Jupyter and run the cells in order. The
 ```text
 ├── Fashion_MNIST.ipynb   # The full project: data, model, training, evaluation
 ├── fashion mnist/        # Dataset folder (add the CSV files here)
+├── demo/                 # Interactive browser demo (open index.html) and video
 ├── assets/               # Images used in this README
 ├── requirements.txt      # Dependencies for pip
 └── pyproject.toml        # Project configuration for uv
